@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DSE Trading Assistant</title>
+<meta name="theme-color" content="#0f3d63">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DSE Assistant">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: #f3f5f8; color: #1d2430; font-size: 15px; }
+  header { background: #0f3d63; color: #fff; padding: 12px 14px; }
+  header h1 { margin: 0; font-size: 17px; }
+  header .sub { font-size: 12px; opacity: .85; margin-top: 3px; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  button { font: inherit; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; background: #1f6feb; color: #fff; }
+  button.light { background: #e6ebf2; color: #1d2430; }
+  button.del { background: transparent; color: #b42318; padding: 4px 6px; font-size: 13px; }
+  .top { position: sticky; top: 0; z-index: 5; }
+  .tabs { display: flex; background: #fff; border-bottom: 1px solid #dde3ea; }
+  .tabs div { flex: 1; text-align: center; padding: 11px 2px; font-weight: 600; font-size: 14px; color: #5b6675; cursor: pointer; border-bottom: 3px solid transparent; }
+  .tabs div.on { color: #0f3d63; border-color: #0f3d63; }
+  main { padding: 12px; max-width: 760px; margin: 0 auto; }
+  .banner { border-radius: 8px; padding: 9px 11px; margin-bottom: 10px; font-size: 13px; }
+  .banner.warn { background: #fff4e5; color: #8a4b00; }
+  .banner.err { background: #fdecea; color: #8c1d18; }
+  .banner.info { background: #e8f1fb; color: #134a7c; }
+  .total { background: #fff; border-radius: 10px; padding: 11px 13px; margin-bottom: 10px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+  .total b { font-size: 16px; }
+  .card { background: #fff; border-radius: 10px; padding: 11px 13px; margin-bottom: 9px; border-left: 5px solid #c5ccd6; }
+  .card.red { border-color: #d92d20; } .card.orange { border-color: #f79009; } .card.green { border-color: #12b76a; } .card.blue { border-color: #2e90fa; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .code { font-weight: 700; font-size: 16px; }
+  .muted { color: #6b7685; font-size: 13px; }
+  .pill { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 20px; }
+  .pill.red { background: #fdecea; color: #b42318; } .pill.orange { background: #fff4e5; color: #b54708; }
+  .pill.green { background: #e7f8ef; color: #067647; } .pill.blue { background: #e8f1fb; color: #175cd3; } .pill.grey { background: #eef0f3; color: #5b6675; }
+  .up { color: #067647; font-weight: 600; } .down { color: #b42318; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 10px; margin-top: 6px; font-size: 13px; }
+  .grid span { color: #6b7685; display: block; font-size: 11px; }
+  .why { font-size: 12px; color: #4a5565; margin-top: 6px; }
+  .scan { font-size: 12px; margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: #f3f6fb; color: #1d2430; }
+  .cat { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: #eef0f3; color: #5b6675; margin-left: 6px; }
+  .cat.Z { background: #fdecea; color: #b42318; }
+  h2 { font-size: 15px; margin: 16px 0 8px; color: #0f3d63; }
+  ul.plain { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+  button.sm { padding: 4px 10px; font-size: 12px; margin-left: 6px; }
+  button.sm.on { background: #0f3d63; }
+  form { background: #fff; border-radius: 10px; padding: 12px; margin-top: 14px; }
+  form h3 { margin: 0 0 8px; font-size: 15px; }
+  .f { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  input, select { font: inherit; width: 100%; padding: 8px; border: 1px solid #cfd6df; border-radius: 7px; }
+  .full { grid-column: 1 / -1; }
+  .empty { text-align: center; color: #6b7685; padding: 20px; }
+  #msg { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: #1d2430; color: #fff; padding: 9px 14px; border-radius: 8px; font-size: 13px; display: none; max-width: 90%; }
+  .foot { text-align: center; font-size: 11px; color: #8a94a3; margin: 18px 0 8px; }
+</style>
+</head>
+<body>
+<div class="top">
+<header>
+  <h1>DSE Trading Assistant</h1>
+  <div class="sub" id="upd">Loading…</div>
+  <div class="bar"><button class="light" onclick="refresh()" id="rbtn">↻ Re-read broker emails</button></div>
+</header>
+<div class="tabs">
+  <div data-t="S" class="on" onclick="tab('S')">Signals</div>
+  <div data-t="A" onclick="tab('A')">Port. A</div>
+  <div data-t="B" onclick="tab('B')">Port. B</div>
+  <div data-t="N" onclick="tab('N')">News</div>
+  <div data-t="W" onclick="tab('W')">Watch</div>
+</div>
+</div>
+<main>
+  <div id="banners"></div>
+  <div id="view"><div class="empty">Loading…</div></div>
+  <div class="foot" id="foot"></div>
+</main>
+<datalist id="codes"></datalist>
+<div id="msg"></div>
+
+<script>
+/* ---------- private data link (key stays on this device only) ---------- */
+const API_URL = 'https://script.google.com/macros/s/AKfycbw8KMJ3sI1zLCsdVrEIwvUyMeNLYJo3hHiFX3dOqo6a9s1OuhF4OHOE8Y8akS1TGKcc/exec';
+let KEY = '';
+try { KEY = localStorage.getItem('dseKey') || ''; } catch (e) {}
+(function () {
+  const k = new URL(location.href).searchParams.get('k');
+  if (k) { KEY = k; try { localStorage.setItem('dseKey', k); } catch (e) {} history.replaceState(null, '', location.pathname); }
+})();
+function runner(ok, fail) {
+  return new Proxy({}, { get(_, name) {
+    if (name === 'withSuccessHandler') return f => runner(f, fail);
+    if (name === 'withFailureHandler') return f => runner(ok, f);
+    return (k, ...args) => {
+      fetch(API_URL + '?api=' + encodeURIComponent(name) + '&k=' + encodeURIComponent(k) + '&args=' + encodeURIComponent(JSON.stringify(args)), { credentials: 'omit' })
+        .then(r => r.json())
+        .then(j => {
+          if (j && j.ok) { if (ok) ok(j.data); return; }
+          const msg = (j && j.error) || 'Unknown error';
+          if (/authorised/i.test(msg)) askKey(true);
+          if (fail) fail(new Error(msg));
+        })
+        .catch(() => { if (fail) fail(new Error('No connection. Check internet and try again.')); });
+    };
+  } });
+}
+const google = { script: { run: runner() } };
+function askKey(bad) {
+  document.getElementById('upd').textContent = 'First-time setup';
+  document.getElementById('view').innerHTML = '<form onsubmit="saveKey(event)"><h3>Connect your app</h3>'
+    + (bad ? '<div class="banner err">That key did not work. Please paste it again.</div>' : '')
+    + '<p class="muted">Paste your private app link (the long link with <b>?k=</b>) or only the key. It is saved on this device only.</p>'
+    + '<div class="f"><input class="full" name="k" placeholder="Paste link or key here" required autocomplete="off">'
+    + '<button class="full" type="submit">Connect</button></div></form>';
+}
+function saveKey(e) {
+  e.preventDefault();
+  const v = e.target.k.value.trim();
+  const m = v.match(/[?&]k=([^&#\s]+)/);
+  KEY = m ? m[1] : v;
+  try { localStorage.setItem('dseKey', KEY); } catch (err) {}
+  document.getElementById('view').innerHTML = '<div class="empty">Loading…</div>';
+  load();
+}
+let D = null, T = 'S';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fm = (n, d = 2) => n == null || n === '' ? '—' : Number(n).toLocaleString('en-IN', {minimumFractionDigits: d, maximumFractionDigits: d});
+const sign = n => n == null ? '' : (n >= 0 ? 'up' : 'down');
+const pct = n => n == null ? '—' : (n > 0 ? '+' : '') + fm(n) + '%';
+
+function toast(t) { const m = document.getElementById('msg'); m.textContent = t; m.style.display = 'block'; setTimeout(() => m.style.display = 'none', 3500); }
+function call(fn, args, ok) {
+  google.script.run.withSuccessHandler(d => { D = d; render(); if (ok) toast(ok); })
+    .withFailureHandler(e => toast('⚠ ' + (e.message || e)))[fn](KEY, ...args);
+}
+function load() { call('getData', []); }
+function refresh() {
+  const b = document.getElementById('rbtn'); b.textContent = 'Refreshing…'; b.disabled = true;
+  google.script.run.withSuccessHandler(d => { D = d; render(); toast('Broker statements re-read'); b.textContent = '↻ Re-read broker emails'; b.disabled = false; })
+    .withFailureHandler(e => { toast('⚠ ' + (e.message || e)); b.textContent = '↻ Re-read broker emails'; b.disabled = false; load(); })
+    .reimportNow(KEY);
+}
+function tab(t) { T = t; document.querySelectorAll('.tabs div').forEach(d => d.classList.toggle('on', d.dataset.t === t)); render(); }
+
+function render() {
+  if (!D) return;
+  document.getElementById('upd').textContent = 'End-of-day data · no live prices' + (D.report && D.report.market_date ? ' · scan based on close of ' + D.report.market_date : '');
+  document.getElementById('codes').innerHTML = D.codes.map(c => '<option value="' + esc(c) + '">').join('');
+  let b = '';
+  if (/ERROR|could not|no statement|WARNING/.test(D.lastImport)) b += '<div class="banner err">⚠ Last statement read: ' + esc(D.lastImport) + '</div>';
+  document.getElementById('banners').innerHTML = b;
+  const v = {S: signalsView, N: newsView, W: watchView}[T];
+  document.getElementById('view').innerHTML = v ? v() : portView(T);
+  document.getElementById('foot').textContent = 'App ' + D.version + ' · Rule-based signals from your rulebook, not predictions. You make all buy/sell decisions.';
+}
+
+/* ---------- Signals (from the GitHub scanner) ---------- */
+function noReport() {
+  return '<div class="empty">No scanner report yet. It arrives after the evening scan (about 7:15 PM, Sunday to Thursday).</div>';
+}
+function signalsView() {
+  const R = D.report;
+  if (!R) return noReport();
+  const I = R.index || {};
+  let h = '<div class="banner info">Scan of ' + esc(R.counts ? R.counts.ok : '?') + ' Shariah-screened stocks, based on close of <b>' + esc(R.market_date) + '</b>. Received ' + esc(D.reportAt) + '.</div>';
+  h += '<h2>Market mood</h2><div class="card' + (I.blocked ? ' red' : ' blue') + '"><div class="row"><span class="code">' + esc(I.phase || '—') + '</span><span class="muted">' + esc(I.dsex || '') + '</span></div>'
+    + '<div class="why">' + esc(I.why || '') + '</div><div class="why">Breadth: ' + esc(I.breadth || '—') + '</div>'
+    + (I.blocked ? '<div class="why"><b>Market not in uptrend, so your rulebook says no new Portfolio B or A-Swing trades.</b></div>' : '') + '</div>';
+
+  const hold = R.holdings || [];
+  if (hold.length) {
+    const lv = a => /SELL/.test(a) ? 'red' : /Watch stop|booking/.test(a) ? 'orange' : /Average-down/.test(a) ? 'green' : 'blue';
+    const ord = {red: 0, orange: 1, green: 2, blue: 3};
+    h += '<h2>Your holdings</h2>';
+    hold.slice().sort((a, b) => ord[lv(a.action)] - ord[lv(b.action)]).forEach(x => {
+      h += '<div class="card ' + lv(x.action) + '"><div class="row"><span class="code">' + esc(x.code) + ' <span class="muted">' + esc(x.portfolio) + ' · ' + esc(x.type) + '</span></span><span class="pill ' + lv(x.action) + '">' + esc(clean(x.action)) + '</span></div><div class="why">' + esc(x.why) + '</div></div>';
+    });
+  }
+
+  const buy = (R.buy || []).slice().sort((a, b) => (b.buy.rr || 0) - (a.buy.rr || 0));
+  h += '<h2>Buy-ready (' + buy.length + ')</h2>';
+  if (!buy.length) h += '<div class="empty">None today. No stock passed breakout, retest, reversal, volume, stop and risk-reward together.</div>';
+  buy.forEach(r => {
+    const b = r.buy;
+    h += '<div class="card green"><div class="row"><span><span class="code">' + esc(r.code) + '</span><span class="cat ' + esc(r.cat) + '">' + esc(r.cat || '?') + '</span><span class="cat">' + esc(r.colour) + '</span></span><span class="pill green">' + esc(b.pattern) + '</span></div>'
+      + '<div class="grid"><div><span>Entry about</span>' + fm(b.entry) + '</div><div><span>Stop</span>' + fm(b.stop) + ' (' + esc(b.stop_pct) + '%)</div><div><span>Target</span>' + fm(b.target) + '</div>'
+      + '<div><span>Risk-reward</span>' + (b.rr ? '1 to ' + esc(b.rr) : 'open') + '</div><div><span>Skip if opens above</span>' + fm(b.gap_limit) + '</div><div><span>RSI</span>' + fm(r.rsi, 1) + '</div></div>'
+      + '<div class="why">Why: ' + esc(b.b4) + '; retest near ' + fm(b.level) + ' held; today ' + esc((b.reversal || []).join(', ')) + '; volume up and above average.' + (b.z_conf ? ' Z category extra checks: ' + esc(b.z_conf.join(', ')) : '') + '</div>'
+      + '<div class="why">Fit: Portfolio B or A-Swing · P/E ' + fm(r.pe) + ', EPS ' + fm(r.eps) + ', dividend yield ' + fm(r.dy) + '% · target: ' + esc(b.target_note) + '</div></div>';
+  });
+
+  const watch = (R.watch || []).slice().sort((a, b) => a.watch.fails.length - b.watch.fails.length);
+  h += '<h2>Watch: breakout done, waiting (' + watch.length + ')</h2>';
+  if (!watch.length) h += '<div class="empty">Nothing waiting.</div>';
+  watch.slice(0, 40).forEach(r => {
+    const w = r.watch;
+    h += '<div class="card' + (w.fails.length === 1 ? ' orange' : '') + '"><div class="row"><span><span class="code">' + esc(r.code) + '</span><span class="cat ' + esc(r.cat) + '">' + esc(r.cat || '?') + '</span></span><span class="muted">' + esc(w.pattern) + '</span></div>'
+      + '<div class="why">Broke above ' + fm(w.level) + ' on ' + esc(w.b_date) + ' · close ' + fm(w.entry) + '</div>'
+      + '<div class="why">Waiting: ' + esc(w.fails.join('; ')) + '</div></div>';
+  });
+  if (watch.length > 40) h += '<div class="muted">…and ' + (watch.length - 40) + ' more.</div>';
+
+  const live = R.live || [];
+  if (live.length) h += '<h2>New volume spikes (highest in 6 months)</h2><div class="card"><div class="why">' + live.slice().sort((a, b) => b.live.volx - a.live.volx).map(r => '<b>' + esc(r.code) + '</b> ' + esc(r.live.volx) + ' times avg (' + esc(r.live.day) + ')').join(' · ') + '</div></div>';
+
+  const bot = R.bottom || [];
+  if (bot.length) {
+    h += '<h2>Near bottom: A-Core candidates (' + bot.length + ')</h2><div class="banner warn">Check fundamentals first. No stop-loss for A-Core; average only with a reversal sign.</div>';
+    bot.slice().sort((a, b) => b.bottom.reversal.length - a.bottom.reversal.length).forEach(r => {
+      const t = r.bottom;
+      h += '<div class="card"><div class="row"><span class="code">' + esc(r.code) + '</span><span class="muted">zone ' + fm(t.zone[0]) + ' to ' + fm(t.zone[1]) + '</span></div><div class="why">' + (t.reversal.length ? 'Sign: ' + esc(t.reversal.join(', ')) : 'No reversal sign yet') + ' · P/E ' + fm(r.pe) + ', EPS ' + fm(r.eps) + '</div></div>';
+    });
+  }
+
+  const notes = (R.notes || []).concat(R.errors && R.errors.length ? ['Fetch problems: ' + R.errors.join('; ')] : []);
+  if (notes.length) h += '<h2>Data notes</h2><ul class="plain">' + notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>';
+  return h;
+}
+function clean(s) { return String(s || '').replace(/^[^A-Za-z]+/, ''); }
+
+/* ---------- News ---------- */
+function newsView() {
+  const R = D.report;
+  if (!R) return noReport();
+  const news = R.news || [];
+  let h = '<div class="banner info">DSE news for your holdings and today\'s signals. Checked each morning at about 8:15 AM' + (R.news_at ? ' (last: ' + esc(R.news_at) + ')' : '') + '.</div>';
+  if (!news.length) return h + '<div class="empty">No new news for your stocks.</div>';
+  const held = {};
+  (R.holdings || []).forEach(x => held[x.code] = 1);
+  news.forEach(n => {
+    const imp = /record|dividend|eps|financial|price sensitive|agm|declar/i.test(n.type + ' ' + n.summary);
+    h += '<div class="card' + (imp ? ' orange' : '') + '"><div class="row"><span><span class="code">' + esc(n.code) + '</span>' + (held[n.code] ? '<span class="cat">You hold</span>' : '') + '</span><span class="muted">' + esc(n.date) + ' ' + esc(n.time) + '</span></div>'
+      + '<div class="why"><b>' + esc(n.type) + '</b>: ' + esc(n.summary) + '</div></div>';
+  });
+  return h;
+}
+
+/* ---------- Portfolios ---------- */
+function portView(p) {
+  const list = D[p], t = p === 'A' ? D.totA : D.totB;
+  const st = p === 'A' ? D.stA : D.stB;
+  let h = '<div class="banner info">' + (p === 'A' ? 'IDLC · fundamental + swing. Swing = ' + D.slPct + '% stop-loss. Fundamental = no stop-loss.' : 'LankaBangla · short-term. ' + D.slPct + '% stop-loss on every stock.')
+    + '<br>Statement: ' + (st ? esc(st) : 'not read yet') + '</div>';
+  const z = list.filter(x => x.cat === 'Z').map(x => x.code);
+  if (z.length) h += '<div class="banner err">Z-category holdings: ' + esc(z.join(', ')) + '</div>';
+  if (list.length) {
+    h += '<div class="total"><div><span class="muted">Cost</span><br><b>৳' + fm(t.cost, 0) + '</b></div><div><span class="muted">Value now</span><br><b>৳' + fm(t.value, 0) + '</b></div><div><span class="muted">Profit/Loss</span><br><b class="' + sign(t.pl) + '">৳' + fm(t.pl, 0) + ' (' + pct(t.plPct) + ')</b></div></div>';
+    if (!t.complete) h += '<div class="banner warn">Some stocks have no price, so totals are incomplete.</div>';
+    const order = {red: 0, orange: 1, grey: 2, blue: 3, green: 4};
+    list.slice().sort((a, b) => order[a.level] - order[b.level]).forEach(x => {
+      h += '<div class="card ' + x.level + '"><div class="row"><span><span class="code">' + esc(x.code) + '</span>' + (x.cat ? '<span class="cat ' + esc(x.cat) + '">' + esc(x.cat) + '</span>' : '') + '</span><span class="pill ' + x.level + '">' + esc(x.status) + '</span></div>'
+        + '<div class="grid"><div><span>Avg buy</span>' + fm(x.buy) + '</div><div><span>Close</span>' + fm(x.ltp) + '</div><div><span>P/L</span><b class="' + sign(x.plPct) + '">' + pct(x.plPct) + '</b></div>'
+        + '<div><span>Qty</span>' + fm(x.qty, 0) + '</div><div><span>Stop-loss</span>' + (x.sl ? fm(x.sl) : 'None') + '</div><div><span>Type</span>' + esc(x.type) + '</div></div>'
+        + '<div class="why">Why: ' + esc(x.why) + (x.note ? ' · Note: ' + esc(x.note) : '') + '</div>'
+        + (x.scan ? '<div class="scan"><b>Scanner: ' + esc(clean(x.scan.action)) + '</b>. ' + esc(x.scan.why) + '</div>' : '')
+        + '<div class="row"><span class="muted">' + (x.src === 'Broker' ? 'From broker · close of ' + esc(x.pdate) : 'Added by you ' + esc(x.date)) + '</span>'
+        + (p === 'A' ? '<span><button class="sm' + (x.type === 'Swing' ? ' on' : ' light') + '" onclick="setT(' + x.row + ',\'' + esc(x.code) + '\',\'Swing\')">Swing</button><button class="sm' + (x.type === 'Fundamental' ? ' on' : ' light') + '" onclick="setT(' + x.row + ',\'' + esc(x.code) + '\',\'Fundamental\')">Fundamental</button></span>' : '')
+        + (x.src === 'Broker' ? '' : '<button class="del" onclick="delH(\'' + p + '\',' + x.row + ',\'' + esc(x.code) + '\')">Remove</button>') + '</div></div>';
+    });
+  } else h += '<div class="empty">No stocks yet. Add one below.</div>';
+  h += '<form onsubmit="addH(event,\'' + p + '\')"><h3>Add a stock manually (backup)</h3><div class="f">'
+    + '<input name="code" list="codes" placeholder="Code (e.g. GP)" required autocapitalize="characters">'
+    + '<input name="qty" type="number" min="1" step="1" placeholder="Quantity" required>'
+    + '<input name="buy" type="number" min="0.01" step="0.01" placeholder="Buy price (avg)" required>'
+    + (p === 'A' ? '<select name="type"><option>Swing</option><option>Fundamental</option></select>' : '<input value="Short-term" disabled>')
+    + '<input name="date" type="date">'
+    + '<input name="note" placeholder="Note (optional)">'
+    + '<button class="full" type="submit">Add</button></div></form>';
+  return h;
+}
+
+function watchView() {
+  let h = '';
+  if (D.W.length) D.W.forEach(x => {
+    h += '<div class="card"><div class="row"><span><span class="code">' + esc(x.code) + '</span>' + (x.cat ? '<span class="cat ' + esc(x.cat) + '">' + esc(x.cat) + '</span>' : '') + '</span><span>' + (x.ltp == null ? '—' : fm(x.ltp)) + '</span></div>'
+      + '<div class="row"><span class="muted">' + (x.ltp == null ? 'No closing price yet' : 'Close of ' + esc(x.pdate)) + (x.note ? ' · ' + esc(x.note) : '') + '</span>'
+      + '<button class="del" onclick="delW(' + x.row + ',\'' + esc(x.code) + '\')">Remove</button></div></div>';
+  });
+  else h += '<div class="empty">Watchlist is empty. Add a stock below.</div>';
+  h += '<form onsubmit="addW(event)"><h3>Add to watchlist</h3><div class="f">'
+    + '<input name="code" list="codes" placeholder="Code" required autocapitalize="characters">'
+    + '<input name="note" placeholder="Note (optional)">'
+    + '<button class="full" type="submit">Add</button></div></form>';
+  return h;
+}
+
+function warnCode(c) { return ''; }
+function addH(e, p) {
+  e.preventDefault(); const f = e.target;
+  const code = f.code.value.trim().toUpperCase();
+  call('addHolding', [p, {code, qty: f.qty.value, buy: f.buy.value, type: f.type ? f.type.value : '', date: f.date.value, note: f.note.value}], code + ' added' + warnCode(code));
+}
+function delH(p, row, code) { if (confirm('Remove ' + code + ' from Portfolio ' + p + '?')) call('deleteHolding', [p, row, code], code + ' removed'); }
+function addW(e) { e.preventDefault(); const f = e.target; const code = f.code.value.trim().toUpperCase(); call('addWatch', [code, f.note.value], code + ' added' + warnCode(code)); }
+function setT(row, code, t) { call('setType', [row, code, t], code + ' set to ' + t); }
+function delW(row, code) { if (confirm('Remove ' + code + ' from watchlist?')) call('removeWatch', [row, code], code + ' removed'); }
+
+if (KEY) load(); else askKey(false);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
